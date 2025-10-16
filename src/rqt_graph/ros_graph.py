@@ -101,7 +101,7 @@ class NamespaceCompletionModel(QAbstractListModel):
             return self.names[index.row()]
         return None
 
-
+# main関数から呼び出される
 class RosGraph(Plugin):
 
     _deferred_fit_in_view = Signal()
@@ -127,6 +127,7 @@ class RosGraph(Plugin):
         self.dot_to_qt = DotToQtGenerator()
 
         _, package_path = get_resource('packages', 'rqt_graph')
+        # RosGraph.uiの読み込み _wigetと紐づけている
         ui_file = os.path.join(package_path, 'share', 'rqt_graph', 'resource', 'RosGraph.ui')
         loadUi(ui_file, self._widget, {'InteractiveGraphicsView': InteractiveGraphicsView})
         self._widget.setObjectName('RosGraphUi')
@@ -138,6 +139,7 @@ class RosGraph(Plugin):
         self._scene.setBackgroundBrush(Qt.white)
         self._widget.graphics_view.setScene(self._scene)
 
+        # _widget.XXXはRosGraph.uiし、その場所を操作している
         self._widget.graph_type_combo_box.insertItem(0, self.tr('Nodes only'), NODE_NODE_GRAPH)
         self._widget.graph_type_combo_box.insertItem(
             1, self.tr('Nodes/Topics (active)'), NODE_TOPIC_GRAPH)
@@ -309,6 +311,7 @@ class RosGraph(Plugin):
         group_image_nodes = self._widget.group_image_check_box.isChecked()
         hide_dynamic_reconfigure = self._widget.hide_dynamic_reconfigure_check_box.isChecked()
 
+        # 生成部分
         return self.dotcode_generator.generate_dotcode(
             rosgraphinst=self._graph,
             ns_filter=ns_filter,

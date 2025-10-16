@@ -35,6 +35,8 @@
 import re
 import copy
 
+from rclpy.node import Node
+
 from rqt_graph import rosgraph2_impl
 import math
 
@@ -58,7 +60,7 @@ QUIET_NAMES = ['/diag_agg', '/runtime_logger', '/pr2_dashboard', '/rviz',
                '/rosout', '/cpu_monitor', '/monitor', '/hd_monitor',
                '/rxloggerlevel', '/clock', '/rqt', '/statistics']
 
-
+# 文字列処理
 def _conv(n):
     """Convert a node name to a valid dot name, which can't contain the leading space"""
     if n.startswith(' '):
@@ -78,14 +80,14 @@ def matches_any(name, patternlist):
                 return True
     return False
 
-
+# ノードごとの入ってくる/出ていくエッジを管理。
 class NodeConnections:
 
     def __init__(self, incoming=None, outgoing=None):
         self.incoming = incoming or []
         self.outgoing = outgoing or []
 
-
+# ROS グラフの DOT 表現を生成する主要クラス。
 class RosGraphDotcodeGenerator:
 
     # topic/topic -> graph.edge object
@@ -190,6 +192,7 @@ class RosGraphDotcodeGenerator:
         else:
             return [None, None, None]
 
+    # エッジの追加
     def _add_edge(self, edge, dotcode_factory, dotgraph, is_topic=False):
         if is_topic:
             sub = edge.end
@@ -235,6 +238,7 @@ class RosGraphDotcodeGenerator:
                     label=edge.label,
                     edgetooltip=self._qos_to_string(edge.start, edge.end, edge.qos))
 
+    # QOSのポップアップ部分
     def _qos_to_string(self, start, end, qos):
         if qos is None:
             return None
@@ -263,7 +267,34 @@ class RosGraphDotcodeGenerator:
                 value = str(value.nanoseconds) + ' ns'
             s += f'\n- {property_name}: {value}'
         return s
+    
+    # パラメータのポップアップ部分
+    # def _param_to_string(self, start, end, qos):
+    def _param_to_string(self, node):
+        if node is None:
+            return None
+        # # topic names are prefixed with an space, unlike node names
+        # # see rosgraph2_impl.topic_node()
+        
+        s = f'ROSnode<br>node_name: {node}<br>Parameter'
+        # for slot_name in qos.__slots__:
+        #     property_name = slot_name[1:]
+        #     # ignore values currently not introspectable
+        #     if property_name in ('history', 'depth'):
+        #         continue
+        #     if not hasattr(qos, property_name):
+        #         continue
+        #     value = getattr(qos, property_name)
+        #     if hasattr(value, 'short_key'):
+        #         value = value.short_key
+        #     elif hasattr(value, 'nanoseconds'):
+        #         value = str(value.nanoseconds) + ' ns'
+        #     s += f'\n- {property_name}: {value}'
+        # return s
+        print(type(node))
+        return s
 
+            
     def _add_node(self, node, rosgraphinst, dotcode_factory, dotgraph, unreachable):
         if node in rosgraphinst.bad_nodes:
             if unreachable:
@@ -276,7 +307,8 @@ class RosGraphDotcodeGenerator:
                     nodelabel=node,
                     shape="ellipse",
                     url=node + " (DEAD)",
-                    color="red")
+                    color="red",
+                    tooltip=self._param_to_string(node))
             elif bn.type == rosgraph2_impl.BadNode.WONKY:
                 dotcode_factory.add_node_to_graph(
                     dotgraph,
@@ -284,7 +316,8 @@ class RosGraphDotcodeGenerator:
                     nodelabel=node,
                     shape="ellipse",
                     url=node + " (WONKY)",
-                    color="orange")
+                    color="orange",
+                    tooltip=self._param_to_string(node))
             else:
                 dotcode_factory.add_node_to_graph(
                     dotgraph,
@@ -292,14 +325,16 @@ class RosGraphDotcodeGenerator:
                     nodelabel=node,
                     shape="ellipse",
                     url=node + " (UNKNOWN)",
-                    color="red")
+                    color="red",
+                    tooltip=self._param_to_string(node))
         else:
             dotcode_factory.add_node_to_graph(
                 dotgraph,
                 nodename=_conv(node),
                 nodelabel=node,
                 shape='ellipse',
-                url=node)
+                url=node,
+                tooltip=self._param_to_string(node))
 
     def _add_topic_node(self, node, rosgraphinst, dotcode_factory, dotgraph, quiet):
         label = rosgraph2_impl.node_topic(node)
@@ -667,6 +702,7 @@ class RosGraphDotcodeGenerator:
                 nodes.remove(n)
         return nodes, edges
 
+    # DOTの生成(実際に生成する部分)
     def generate_dotgraph(
         self,
         rosgraphinst,
@@ -696,6 +732,7 @@ class RosGraphDotcodeGenerator:
         topic_includes, topic_excludes = self._split_filter_string(topic_filter)
 
         # create the node definitions
+        # このnodeにパラメータの情報も付与出来たらうれしい
         nn_nodes = [
             n for n in rosgraphinst.nn_nodes
             if matches_any(n, includes) and not matches_any(n, excludes)
@@ -889,6 +926,7 @@ class RosGraphDotcodeGenerator:
 
         return dotgraph
 
+    # DOTの生成(ラッパー)
     def generate_dotcode(
         self,
         rosgraphinst,
